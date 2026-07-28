@@ -2,39 +2,53 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RefreshCw, UtensilsCrossed } from 'lucide-react';
 
-const mealLists: Record<string, string[]> = {
+type Dish = { name: string; url: string };
+
+const mealLists: Record<string, Dish[]> = {
   "Quick Weekday Dinners": [
-    "Tacos", "Chicken Stir Fry", "Pasta Carbonara",
-    "Salmon & Rice", "Veggie Curry", "Sheet Pan Sausage"
+    { name: "Tacos", url: "" },
+    { name: "Chicken Stir Fry", url: "" },
+    { name: "Pasta Carbonara", url: "" },
+    { name: "Salmon & Rice", url: "" },
+    { name: "Veggie Curry", url: "" },
+    { name: "Sheet Pan Sausage", url: "" },
   ],
   "Weekend / Special Meals": [
-    "Homemade Pizza", "Roast Chicken", "Burgers & Fries",
-    "Steak & Mash", "Slow Cooker Chili", "Lasagna"
+    { name: "Homemade Pizza", url: "" },
+    { name: "Roast Chicken", url: "" },
+    { name: "Burgers & Fries", url: "" },
+    { name: "Steak & Mash", url: "" },
+    { name: "Slow Cooker Chili", url: "" },
+    { name: "Lasagna", url: "" },
   ],
   "Lunches & Light Meals": [
-    "Caesar Salad", "Grilled Cheese & Soup", "Chicken Wraps",
-    "Quinoa Bowl", "Poke Bowl", "Egg Fried Rice"
-  ]
+    { name: "Caesar Salad", url: "" },
+    { name: "Grilled Cheese & Soup", url: "" },
+    { name: "Chicken Wraps", url: "" },
+    { name: "Quinoa Bowl", url: "" },
+    { name: "Poke Bowl", url: "" },
+    { name: "Egg Fried Rice", url: "" },
+  ],
 };
 
-function getRandomItem(list: string[], exclude: string[] = []): string {
-  const available = list.filter(item => !exclude.includes(item));
+function getRandomItem(list: Dish[], exclude: string[] = []): Dish {
+  const available = list.filter(item => !exclude.includes(item.name));
   if (available.length === 0) return list[Math.floor(Math.random() * list.length)];
   return available[Math.floor(Math.random() * available.length)];
 }
 
 function generateAll() {
-  const plan: Record<string, [string, string]> = {};
+  const plan: Record<string, [Dish, Dish]> = {};
   for (const cat in mealLists) {
     const item1 = getRandomItem(mealLists[cat]);
-    const item2 = getRandomItem(mealLists[cat], [item1]);
+    const item2 = getRandomItem(mealLists[cat], [item1.name]);
     plan[cat] = [item1, item2];
   }
   return plan;
 }
 
 export default function Home() {
-  const [currentPlan, setCurrentPlan] = useState<Record<string, [string, string]>>({});
+  const [currentPlan, setCurrentPlan] = useState<Record<string, [Dish, Dish]>>({});
   const [lastAction, setLastAction] = useState<'all' | 'single'>('all');
   const [isHoveringBtn, setIsHoveringBtn] = useState(false);
 
@@ -53,8 +67,8 @@ export default function Home() {
       if (!prev[cat]) return prev;
       const pair = prev[cat];
       const other = pair[index === 0 ? 1 : 0];
-      const newItem = getRandomItem(mealLists[cat], [pair[index], other]);
-      const newPair = [...pair] as [string, string];
+      const newItem = getRandomItem(mealLists[cat], [pair[index].name, other.name]);
+      const newPair = [...pair] as [Dish, Dish];
       newPair[index] = newItem;
       return { ...prev, [cat]: newPair };
     });
@@ -106,7 +120,7 @@ export default function Home() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {Object.entries(mealLists).map(([cat, _], catIdx) => {
-            const dishes = currentPlan[cat] || ["", ""];
+            const dishes = currentPlan[cat] || [{ name: "", url: "" }, { name: "", url: "" }];
             return (
               <motion.div
                 key={cat}
@@ -128,7 +142,7 @@ export default function Home() {
                       <div className="flex-1 overflow-hidden pr-4">
                         <AnimatePresence mode="wait">
                           <motion.span
-                            key={dishes[dishIdx]}
+                            key={dishes[dishIdx].name}
                             initial={{ opacity: 0, y: 10, filter: "blur(2px)" }}
                             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                             exit={{ opacity: 0, y: -10, filter: "blur(2px)" }}
@@ -139,9 +153,20 @@ export default function Home() {
                             }}
                             data-testid={`text-dish-${catIdx}-${dishIdx}`}
                             className="block font-medium text-xl text-card-foreground/90 truncate"
-                            title={dishes[dishIdx]}
+                            title={dishes[dishIdx].name}
                           >
-                            {dishes[dishIdx]}
+                            {dishes[dishIdx].url ? (
+                              <a
+                                href={dishes[dishIdx].url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary transition-colors"
+                              >
+                                {dishes[dishIdx].name}
+                              </a>
+                            ) : (
+                              dishes[dishIdx].name
+                            )}
                           </motion.span>
                         </AnimatePresence>
                       </div>
@@ -152,7 +177,7 @@ export default function Home() {
                         data-testid={`button-swap-${catIdx}-${dishIdx}`}
                         onClick={() => handleSwap(cat, dishIdx as 0 | 1)}
                         className="text-muted-foreground hover:text-primary transition-colors p-3 rounded-full hover:bg-primary/10 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50"
-                        aria-label={`Swap ${dishes[dishIdx]}`}
+                        aria-label={`Swap ${dishes[dishIdx].name}`}
                       >
                         <RefreshCw className="w-5 h-5 opacity-70 group-hover/dish:opacity-100 transition-opacity" />
                       </motion.button>
