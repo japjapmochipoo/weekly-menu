@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Weekly Meal Planner"
+version = "1.0.0"
+id = "artifacts/meal-planner"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23479
+
+[services.development]
+run = "pnpm --filter @workspace/meal-planner run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/meal-planner", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/meal-planner/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23479"
+BASE_PATH = "/"
