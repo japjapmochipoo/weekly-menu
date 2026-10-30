@@ -1,232 +1,152 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { RefreshCw, UtensilsCrossed } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Link } from 'wouter';
+import { useListRecipes, getListRecipesQueryKey } from '@workspace/api-client-react';
+import type { Recipe, RecipeCategory } from '@workspace/api-client-react';
+import { ArrowRight, ClipboardList, RefreshCw, UtensilsCrossed } from 'lucide-react';
+import { ButtonLink, Notice } from '@/components/AppShell';
 
-type Dish = { name: string; url: string };
+const categories: RecipeCategory[] = ['Chicken', 'Meat', 'Seafood'];
+type MealPlan = Record<RecipeCategory, number[]>;
+const blankPlan: MealPlan = { Chicken: [], Meat: [], Seafood: [] };
 
-const mealLists: Record<string, Dish[]> = {
-  "Chicken": [
-    { name: "Air fryer chicken wings", url: "" },
-    { name: "Chicken Shawarma", url: "https://www.deliciousmagazine.co.uk/recipes/chicken-shawarma-kebabs/" },
-    { name: "Chicken with pak choy and mushrooms - Alan's recipe", url: "" },
-    { name: "Pineapple Chicken", url: "https://omnivorescookbook.com/pineapple-chicken/" },
-    { name: "Salt and Pepper Chicken", url: "https://omnivorescookbook.com/salt-and-pepper-chicken/" },
-    { name: "Black Pepper Chicken", url: "https://omnivorescookbook.com/black-pepper-chicken/" },
-    { name: "Korean Fire Chicken", url: "https://omnivorescookbook.com/korean-fire-chicken/" },
-    { name: "String Bean Chicken", url: "https://thewoksoflife.com/string-bean-chicken-stir-fry/" },
-    { name: "Thai Basil Chicken", url: "https://thewoksoflife.com/thai-basil-chicken-pad-krapow/" },
-    { name: "Red Curry Chicken", url: "https://thewoksoflife.com/red-curry-chicken/" },
-    { name: "Quick Chicken Kiev", url: "https://realfood.tesco.com/recipes/quick-chicken-kiev.html" },
-    { name: "Dakgalbi", url: "https://www.beyondkimchee.com/dak-galbi/" },
-    { name: "Vietnamese Roasted Chicken", url: "https://sundaynitedinner.com/2008/03/24/vietnamese-roasted-chicken-ga-ro-ti/" },
-    { name: "Chicken Katsu Curry", url: "" },
-    { name: "Jerk Chicken", url: "" },
-    { name: "Quick Curry", url: "" },
-  ],
-  "Meat": [
-    { name: "Smash Burgers", url: "" },
-    { name: "Burritos", url: "" },
-    { name: "Lasagne", url: "" },
-    { name: "Sausage, Mash, Onion Gravy", url: "" },
-    { name: "Cha Siu", url: "https://www.whats4eats.com/meats/char-siu-recipe" },
-    { name: "Steak and Chips", url: "" },
-    { name: "Bulgogi Beef", url: "" },
-    { name: "Cantonese Style Pork Belly", url: "" },
-    { name: "Spicy Pork Bulgogi - Jeyuk Bokkeum", url: "https://www.beyondkimchee.com/spicy-korean-pork/" },
-    { name: "Kimchi Jjigae - Comic", url: "" },
-    { name: "Essential Cottage Pie", url: "" },
-    { name: "Doenjang Jjigae", url: "http://www.beyondkimchee.com/beef-doenjang-jjigae/" },
-    { name: "Swedish Meatballs", url: "http://www.thelondoner.me/2013/12/swedish-meatball-recipe.html" },
-    { name: "Mung Bean Bindaetteok", url: "http://aeriskitchen.com/2012/07/kimchi-mung-bean-bindaetteok/" },
-    { name: "Cantonese Beef Rice Bowls", url: "https://thewoksoflife.com/cantonese-beef-rice-bowls/" },
-    { name: "Hot Dogs", url: "" },
-    { name: "Phat Kaphrao - Street Food", url: "" },
-    { name: "Hot Dogs", url: "" },
-    { name: "Pasta Meatballs", url: "" },
-    { name: "Chinese Green Beans with Pork", url: "" },
-    { name: "Vietnamese Grilled Pork Patties - Bun Cha", url: ""},
-    { name: "Steamed Eggs with Crispy Pork", url: "https://thewoksoflife.com/steamed-eggs-with-crispy-pork/" },
-    { name: "Spicy Pork and Squid Stir-Fry", url: "https://www.beyondkimchee.com/spicy-pork-and-squid-stir-fry/" },
-    { name: "Glazed Korean Meatballs", url: "https://www.koreanbapsang.com/gogi-wanja-jorim-glazed-korean/" },
-    { name: "Spicy Cheesy Gochujang Spaghetti", url: "https://ladyandpups.com/2013/09/13/spicy-cheesy-gochujang-spaghetti-eng/" },
-    { name: "Japanese Beef Curry", url: "https://www.justonecookbook.com/japanese-beef-curry/" },
-  ],
-  "Seafood": [
-    { name: "Crispy Scallion Ginger Salmon", url: "https://thewoksoflife.com/scallion-ginger-salmon/" },
-    { name: "Salmon Bibimbap", url: "https://thewoksoflife.com/salmon-bibimbap/" },
-    { name: "Fish Finger Wraps", url: "https://realfood.tesco.com/recipes/fish-finger-wraps.html" },
-    { name: "Fish and Chips", url: "" },
-    { name: "Soondubu Jjigae", url: "" },
-    { name: "Chinese Shrimp Cakes", url: "https://thewoksoflife.com/chinese-shrimp-cakes/" },
-    { name: "Soondubu Jjigae", url: "" },
-    { name: "Cod and Chorizo Stew", url: "https://www.bbcgoodfood.com/recipes/cod-chorizo-stew" },
-    { name: "Cantonese Scrambled Eggs and Shrimps", url: "https://www.madewithlau.com/recipes/cantonese-scrambled-eggs" },
-    { name: "Easy Fish Pie", url: "" },
-    { name: "Scallops & Asparagus Stir-fry", url: "https://www.madewithlau.com/recipes/scallops-and-asparagus" },
-    { name: "Easy Fish Pie", url: "" },
-    { name: "Shrimp and Snow Pea Stir-Fry", url: "https://www.madewithlau.com/recipes/shrimp-and-snow-pea-stir-fry" },
-  ],
-};
-
-function getRandomItem(list: Dish[], exclude: string[] = []): Dish {
-  const available = list.filter(item => !exclude.includes(item.name));
-  if (available.length === 0) return list[Math.floor(Math.random() * list.length)];
-  return available[Math.floor(Math.random() * available.length)];
+function samplePair(recipes: Recipe[], excluded: number[] = [], count = 2) {
+  const pool = recipes.filter((recipe) => !excluded.includes(recipe.id));
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, count).map((recipe) => recipe.id);
 }
 
-function generateAll() {
-  const plan: Record<string, [Dish, Dish]> = {};
-  for (const cat in mealLists) {
-    const item1 = getRandomItem(mealLists[cat]);
-    const item2 = getRandomItem(mealLists[cat], [item1.name]);
-    plan[cat] = [item1, item2];
-  }
-  return plan;
+function generatePlan(recipes: Recipe[]): MealPlan {
+  return categories.reduce((plan, category) => {
+    plan[category] = samplePair(recipes.filter((recipe) => recipe.category === category));
+    return plan;
+  }, { ...blankPlan });
 }
 
 export default function Home() {
-  const [currentPlan, setCurrentPlan] = useState<Record<string, [Dish, Dish]>>({});
+  const { data: recipes, isLoading, isError, refetch } = useListRecipes({ query: { queryKey: getListRecipesQueryKey() } });
+  const [plan, setPlan] = useState<MealPlan>(blankPlan);
   const [lastAction, setLastAction] = useState<'all' | 'single'>('all');
-  const [isHoveringBtn, setIsHoveringBtn] = useState(false);
+  const [hovering, setHovering] = useState(false);
+  const recipeList = useMemo(() => recipes ?? [], [recipes]);
 
   useEffect(() => {
-    setCurrentPlan(generateAll());
-  }, []);
+    if (!recipes) return;
+    const saved = localStorage.getItem('sunday-table-plan');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved) as MealPlan;
+        const stillAvailable = categories.reduce((next, category) => {
+          const categoryIds = new Set(recipes.filter((recipe) => recipe.category === category).map((recipe) => recipe.id));
+          next[category] = (parsed[category] ?? []).filter((id) => categoryIds.has(id)).slice(0, 2);
+          return next;
+        }, { ...blankPlan });
+        const needsFill = categories.some((category) => stillAvailable[category].length < Math.min(2, recipes.filter((r) => r.category === category).length));
+        setPlan(needsFill ? generatePlan(recipes) : stillAvailable);
+        return;
+      } catch {
+        localStorage.removeItem('sunday-table-plan');
+      }
+    }
+    setPlan(generatePlan(recipes));
+  }, [recipes]);
 
-  const handleGenerateAll = () => {
+  useEffect(() => {
+    if (categories.some((category) => plan[category].length)) localStorage.setItem('sunday-table-plan', JSON.stringify(plan));
+  }, [plan]);
+
+  const handleGenerate = () => {
     setLastAction('all');
-    setCurrentPlan(generateAll());
+    setPlan(generatePlan(recipeList));
   };
-
-  const handleSwap = (cat: string, index: 0 | 1) => {
+  const handleSwap = (category: RecipeCategory, index: number) => {
     setLastAction('single');
-    setCurrentPlan(prev => {
-      if (!prev[cat]) return prev;
-      const pair = prev[cat];
-      const other = pair[index === 0 ? 1 : 0];
-      const newItem = getRandomItem(mealLists[cat], [pair[index].name, other.name]);
-      const newPair = [...pair] as [Dish, Dish];
-      newPair[index] = newItem;
-      return { ...prev, [cat]: newPair };
+    setPlan((current) => {
+      const currentPair = current[category];
+      if (!currentPair[index]) return current;
+      const nextId = samplePair(recipeList.filter((recipe) => recipe.category === category), currentPair, 1)[0];
+      if (!nextId) return current;
+      const nextPair = [...currentPair];
+      nextPair[index] = nextId;
+      return { ...current, [category]: nextPair };
     });
   };
 
-  if (Object.keys(currentPlan).length === 0) return null;
+  if (isLoading) return <div className="page-enter space-y-8" aria-label="Loading meal planner"><div className="mx-auto h-24 max-w-lg animate-pulse rounded-3xl bg-primary/10" /><div className="grid gap-6 md:grid-cols-3">{categories.map((category) => <div key={category} className="h-64 animate-pulse rounded-3xl border border-border/50 bg-card/60" />)}</div></div>;
+  if (isError) return <div className="mx-auto max-w-2xl py-16"><Notice>We couldn’t open your recipe book. Check your connection and try again.</Notice><button onClick={() => refetch()} data-testid="button-retry-recipes" className="mt-4 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">Try again</button></div>;
 
   return (
-    <div className="min-h-[100dvh] w-full bg-background font-sans p-4 md:p-8 lg:p-12 flex flex-col items-center selection:bg-primary/20 text-foreground overflow-x-hidden">
-      <div className="max-w-5xl w-full mx-auto space-y-16">
-        
-        <header className="text-center space-y-6 pt-12 pb-4">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
-            className="w-20 h-20 mx-auto bg-primary/10 rounded-3xl flex items-center justify-center text-primary mb-8 shadow-sm border border-primary/20"
-          >
-            <UtensilsCrossed className="w-10 h-10 opacity-80" strokeWidth={1.5} />
-          </motion.div>
-          <h1 className="font-serif text-5xl md:text-7xl text-foreground tracking-tight text-balance leading-tight">
-            The Weekly Menu
-          </h1>
-          <p className="text-muted-foreground font-medium text-lg md:text-xl max-w-lg mx-auto leading-relaxed">
-            A quiet companion for deciding what to cook. No thinking, just eating.
-          </p>
-        </header>
-
-        <div className="flex justify-center pb-8 relative z-10">
+    <div className="page-enter">
+      <section className="mb-10 overflow-hidden rounded-[2rem] border border-primary/15 bg-primary/5 px-6 py-9 md:px-10 md:py-12">
+        <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
+          <div className="max-w-2xl">
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/20 bg-background/80 text-primary"><UtensilsCrossed size={23} strokeWidth={1.6} /></div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[.24em] text-primary">A little less deciding</p>
+            <h1 className="font-serif text-4xl leading-[1.08] tracking-tight md:text-6xl">The Weekly Menu</h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">Six ideas from your own recipe book. Pick a favorite, swap a slot, and let the week take shape.</p>
+          </div>
           <motion.button
-            whileHover={{ scale: 1.02, y: -2 }}
-            whileTap={{ scale: 0.98, y: 0 }}
-            onHoverStart={() => setIsHoveringBtn(true)}
-            onHoverEnd={() => setIsHoveringBtn(false)}
-            data-testid="button-generate-plan"
-            onClick={handleGenerateAll}
-            className="group relative bg-primary text-primary-foreground font-serif px-10 py-5 rounded-2xl shadow-lg hover:shadow-xl hover:shadow-primary/20 transition-all font-medium text-2xl flex items-center gap-4 overflow-hidden"
+            whileHover={{ scale: 1.025, y: -2 }} whileTap={{ scale: .98 }}
+            onHoverStart={() => setHovering(true)} onHoverEnd={() => setHovering(false)}
+            onClick={handleGenerate} data-testid="button-generate-plan"
+            disabled={!recipeList.length}
+            className="group inline-flex min-h-14 items-center justify-center gap-3 self-end rounded-2xl bg-primary px-6 py-4 font-serif text-lg font-semibold text-primary-foreground shadow-md transition-shadow hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <div className="absolute inset-0 bg-black/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-            <motion.div
-              animate={{ rotate: isHoveringBtn ? 180 : 0 }}
-              transition={{ duration: 0.4, ease: "backOut" }}
-            >
-              <RefreshCw className="w-6 h-6 relative z-10" />
-            </motion.div>
-            <span className="relative z-10 tracking-wide">Generate Full Plan</span>
+            <motion.span animate={{ rotate: hovering ? 180 : 0 }} transition={{ duration: .4 }}><RefreshCw size={19} /></motion.span>
+            Generate Full Plan
           </motion.button>
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {Object.entries(mealLists).map(([cat, _], catIdx) => {
-            const dishes = currentPlan[cat] || [{ name: "", url: "" }, { name: "", url: "" }];
-            return (
-              <motion.div
-                key={cat}
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: catIdx * 0.15, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                data-testid={`card-category-${catIdx}`}
-                className="bg-card border border-card-border rounded-3xl p-8 shadow-sm hover:shadow-md transition-shadow relative group"
-              >
-                <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-primary/40 to-transparent opacity-60 rounded-t-3xl" />
-                
-                <h2 className="font-serif text-2xl text-card-foreground mb-8 pb-4 border-b border-border/60">
-                  {cat}
-                </h2>
-                
-                <div className="space-y-6">
-                  {[0, 1].map((dishIdx) => (
-                    <div key={dishIdx} className="flex items-center justify-between group/dish rounded-2xl p-4 -mx-4 hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                      <div className="flex-1 overflow-hidden pr-4">
-                        <AnimatePresence mode="wait">
-                          <motion.span
-                            key={dishes[dishIdx].name}
-                            initial={{ opacity: 0, y: 10, filter: "blur(2px)" }}
-                            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                            exit={{ opacity: 0, y: -10, filter: "blur(2px)" }}
-                            transition={{ 
-                              duration: 0.4, 
-                              ease: "easeOut",
-                              delay: lastAction === 'all' ? (catIdx * 2 + dishIdx) * 0.08 : 0
-                            }}
-                            data-testid={`text-dish-${catIdx}-${dishIdx}`}
-                            className="block font-medium text-xl text-card-foreground/90 truncate"
-                            title={dishes[dishIdx].name}
-                          >
-                            {dishes[dishIdx].url ? (
-                              <a
-                                href={dishes[dishIdx].url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary transition-colors"
-                              >
-                                {dishes[dishIdx].name}
-                              </a>
-                            ) : (
-                              dishes[dishIdx].name
-                            )}
-                          </motion.span>
-                        </AnimatePresence>
-                      </div>
-
-                      <motion.button
-                        whileHover={{ scale: 1.15, rotate: 15 }}
-                        whileTap={{ scale: 0.9, rotate: -15 }}
-                        data-testid={`button-swap-${catIdx}-${dishIdx}`}
-                        onClick={() => handleSwap(cat, dishIdx as 0 | 1)}
-                        className="text-muted-foreground hover:text-primary transition-colors p-3 rounded-full hover:bg-primary/10 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50"
-                        aria-label={`Swap ${dishes[dishIdx].name}`}
-                      >
-                        <RefreshCw className="w-5 h-5 opacity-70 group-hover/dish:opacity-100 transition-opacity" />
-                      </motion.button>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            )
-          })}
+      </section>
+      {recipeList.length === 0 ? (
+        <div className="paper-panel rounded-3xl border border-border/70 px-6 py-12 text-center">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[.2em] text-primary">Start your collection</p>
+          <h2 className="font-serif text-3xl">A good week begins with one recipe.</h2>
+          <p className="mx-auto mt-3 max-w-md text-muted-foreground">Add recipes to your book, then we’ll draw two different ideas from each category.</p>
+          <div className="mt-6 flex justify-center"><ButtonLink href="/add-recipe" testId="link-add-first-recipe">Add a recipe <ArrowRight size={16} /></ButtonLink></div>
         </div>
-        
-      </div>
+      ) : (
+        <>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-serif text-2xl">Your six for the week</h2>
+            <Link href="/shopping-list" data-testid="link-week-shopping-list" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><ClipboardList size={17} />Shopping list</Link>
+          </div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            {categories.map((category, categoryIndex) => {
+              const picked = plan[category].map((id) => recipeList.find((recipe) => recipe.id === id)).filter((recipe): recipe is Recipe => Boolean(recipe));
+              const available = recipeList.filter((recipe) => recipe.category === category);
+              return (
+                <motion.section key={category} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: categoryIndex * .08, duration: .45 }} data-testid={`card-category-${category.toLowerCase()}`} className="paper-panel relative rounded-3xl border border-border/70 p-6 md:p-7">
+                  <div className="absolute left-6 right-6 top-0 h-1 rounded-b-full bg-primary/45" />
+                  <div className="mb-5 flex items-end justify-between border-b border-border/70 pb-4">
+                    <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[.2em] text-muted-foreground">Two ideas</p><h2 className="font-serif text-2xl">{category}</h2></div>
+                    <span className="font-mono text-xs text-muted-foreground">{picked.length.toString().padStart(2, '0')} / 02</span>
+                  </div>
+                  <div className="space-y-2">
+                    {[0, 1].map((slot) => {
+                      const recipe = picked[slot];
+                      return (
+                        <div key={slot} className="flex min-h-[74px] items-center justify-between gap-2 rounded-2xl px-3 py-3 transition-colors hover:bg-primary/5">
+                          <div className="min-w-0 flex-1">
+                            <AnimatePresence mode="wait">
+                              {recipe ? <motion.div key={recipe.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .22 }}>
+                                <Link href={`/recipes/${recipe.id}`} data-testid={`link-planned-recipe-${recipe.id}`} className="block truncate font-medium leading-snug hover:text-primary hover:underline hover:underline-offset-4">{recipe.name}</Link>
+                                <p className="mt-1 text-xs text-muted-foreground">{recipe.sourceUrl ? 'Saved from a recipe link' : 'From your recipe book'}</p>
+                              </motion.div> : <p className="text-sm italic text-muted-foreground">Add another {category.toLowerCase()} recipe</p>}
+                            </AnimatePresence>
+                          </div>
+                          <button type="button" disabled={!recipe || available.length <= picked.length} onClick={() => handleSwap(category, slot)} data-testid={`button-swap-${category.toLowerCase()}-${slot}`} aria-label={`Swap ${recipe?.name ?? category}`} className="rounded-full p-2.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"><RefreshCw size={17} /></button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {available.length < 2 && <p className="mt-3 rounded-xl bg-accent/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">Add one more recipe in this category to fill both picks.</p>}
+                </motion.section>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <div className="mt-7 flex justify-center"><ButtonLink href="/recipes" testId="link-open-recipe-library" subtle>Browse your recipe book <ArrowRight size={15} /></ButtonLink></div>
     </div>
   );
 }

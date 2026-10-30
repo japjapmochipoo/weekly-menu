@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: recipes
+    description: Recipe library and meal planning
 paths:
   /healthz:
     get:
@@ -24,6 +26,143 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /recipes:
+    get:
+      operationId: listRecipes
+      tags: [recipes]
+      summary: List recipes
+      responses:
+        "200":
+          description: Recipes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recipe"
+    post:
+      operationId: createRecipe
+      tags: [recipes]
+      summary: Create a recipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeInput"
+      responses:
+        "201":
+          description: Created recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+  /recipes/extract-link:
+    post:
+      operationId: extractRecipeFromLink
+      tags: [recipes]
+      summary: Extract recipe from a webpage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeLinkInput"
+      responses:
+        "200":
+          description: Draft extracted from the webpage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeDraft"
+        "422":
+          description: No usable recipe could be extracted
+  /recipes/extract-screenshots:
+    post:
+      operationId: extractRecipeFromScreenshots
+      tags: [recipes]
+      summary: Extract recipe from screenshots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeScreenshotsInput"
+      responses:
+        "200":
+          description: Draft extracted from the screenshots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeDraft"
+        "422":
+          description: No usable recipe could be extracted
+  /recipes/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: number
+    get:
+      operationId: getRecipe
+      tags: [recipes]
+      summary: Get a recipe
+      responses:
+        "200":
+          description: Recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        "404":
+          description: Recipe not found
+    patch:
+      operationId: updateRecipe
+      tags: [recipes]
+      summary: Update a recipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeUpdate"
+      responses:
+        "200":
+          description: Updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+    delete:
+      operationId: deleteRecipe
+      tags: [recipes]
+      summary: Delete a recipe
+      responses:
+        "204":
+          description: Deleted recipe
+  /recipes/{id}/backfill:
+    post:
+      operationId: backfillRecipe
+      tags: [recipes]
+      summary: Fill in recipe details from its source link
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        "404":
+          description: Recipe not found
+        "422":
+          description: Recipe details could not be extracted
 components:
   schemas:
     HealthStatus:
@@ -33,4 +172,140 @@ components:
           type: string
       required:
         - status
+    RecipeCategory:
+      type: string
+      enum: [Chicken, Meat, Seafood]
+    RecipeIngredient:
+      type: object
+      properties:
+        name:
+          type: string
+        quantity:
+          type: string
+      required: [name, quantity]
+    Recipe:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/RecipeCategory"
+        sourceUrl:
+          type: ["string", "null"]
+        image:
+          type: ["string", "null"]
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredient"
+        method:
+          type: string
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - category
+        - sourceUrl
+        - image
+        - ingredients
+        - method
+        - notes
+        - createdAt
+        - updatedAt
+    RecipeInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        category:
+          $ref: "#/components/schemas/RecipeCategory"
+        sourceUrl:
+          type: ["string", "null"]
+        image:
+          type: ["string", "null"]
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredient"
+        method:
+          type: string
+        notes:
+          type: string
+      required: [name, category, sourceUrl, image, ingredients, method, notes]
+    RecipeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        category:
+          $ref: "#/components/schemas/RecipeCategory"
+        sourceUrl:
+          type: ["string", "null"]
+        image:
+          type: ["string", "null"]
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredient"
+        method:
+          type: string
+        notes:
+          type: string
+    RecipeDraft:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/RecipeCategory"
+        sourceUrl:
+          type: ["string", "null"]
+        image:
+          type: ["string", "null"]
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredient"
+        method:
+          type: string
+        notes:
+          type: string
+      required: [name, category, sourceUrl, image, ingredients, method, notes]
+    RecipeLinkInput:
+      type: object
+      properties:
+        url:
+          type: string
+      required: [url]
+    RecipeScreenshot:
+      type: object
+      properties:
+        mimeType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        dataUrl:
+          type: string
+          description: A data URL containing an uploaded image
+      required: [mimeType, dataUrl]
+    RecipeScreenshotsInput:
+      type: object
+      properties:
+        screenshots:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/RecipeScreenshot"
+      required: [screenshots]
 
