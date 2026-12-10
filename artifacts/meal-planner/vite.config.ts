@@ -28,6 +28,9 @@ if (!basePath) {
 }
 
 export default defineConfig({
+  export default defineConfig({
+    base: "/weekly-menu/",
+    plugins: [
   base: basePath,
   plugins: [
     react(),
