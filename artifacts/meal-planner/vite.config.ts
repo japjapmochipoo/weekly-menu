@@ -28,12 +28,9 @@ if (!basePath) {
 }
 
 export default defineConfig({
-  export default defineConfig({
-    base: "/weekly-menu/",
-    plugins: [
-  base: basePath,
+  base: "/weekly-menu/",
   plugins: [
-    react(),
+      react(),
     tailwindcss(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
