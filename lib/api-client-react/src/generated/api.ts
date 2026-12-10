@@ -23,6 +23,7 @@ import type {
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
+import { defaultRecipes } from '../default-recipes';
 import type { ErrorType, BodyType } from '../custom-fetch';
 
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -30,8 +31,38 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 const STORAGE_KEY = 'sunday-table-recipes';
+const SEEDED_KEY = 'sunday-table-recipes-seeded';
+
+// The static build has no server, so the recipe book lives in localStorage and
+// starts empty — which left "Generate Full Plan" permanently disabled. Seed the
+// default recipes once (like the server does), and never again, so a user who
+// deletes recipes doesn't get them back.
+function seedDefaultRecipesOnce(): void {
+  try {
+    if (localStorage.getItem(SEEDED_KEY)) return;
+    localStorage.setItem(SEEDED_KEY, '1');
+    if (localStorage.getItem(STORAGE_KEY)) return;
+    const now = new Date().toISOString();
+    const seeded: Recipe[] = defaultRecipes.map((seed, index) => ({
+      id: index + 1,
+      name: seed.name,
+      category: seed.category,
+      sourceUrl: seed.sourceUrl,
+      image: null,
+      ingredients: [],
+      method: '',
+      notes: '',
+      createdAt: now,
+      updatedAt: now,
+    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+  } catch {
+    // Storage unavailable (private mode, quota) — fall back to an empty book.
+  }
+}
 
 function readStoredRecipes(): Recipe[] {
+  seedDefaultRecipesOnce();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
